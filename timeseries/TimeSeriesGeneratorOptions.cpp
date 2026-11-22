@@ -279,6 +279,10 @@ std::size_t TimeSeriesGeneratorOptions::hash_value() const
     }
     for (const auto& t : timeList)
       Fmi::hash_combine(hash, Fmi::hash_value(t));
+    // The size separates the days from the fixed times above
+    Fmi::hash_combine(hash, Fmi::hash_value(days.size()));
+    for (const auto& day : days)
+      Fmi::hash_combine(hash, Fmi::hash_value(day));
     Fmi::hash_combine(hash, Fmi::hash_value(*dataTimes));
     Fmi::hash_combine(hash, Fmi::hash_value(startTimeData));
     Fmi::hash_combine(hash, Fmi::hash_value(endTimeData));

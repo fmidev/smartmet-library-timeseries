@@ -199,6 +199,14 @@ void hash_values()
     TEST_FAILED("Different timesteps should give different hash values");
   if (h1 != h3)
     TEST_FAILED("Equal options should give equal hash values");
+
+  // The days of the month select the times and hence must be in the hash
+  auto h4 = parse({{"timestep", "30"}, {"day", "1,15"}}).hash_value();
+  auto h5 = parse({{"timestep", "30"}, {"day", "1,16"}}).hash_value();
+  if (h1 == h4)
+    TEST_FAILED("Selecting days should change the hash value");
+  if (h4 == h5)
+    TEST_FAILED("Different days should give different hash values");
   TEST_PASSED();
 }
 
