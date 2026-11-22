@@ -195,5 +195,28 @@ BOOST_AUTO_TEST_CASE(test_1_3_ge_5_AND_lt_9_11)
   BOOST_CHECK(!filter.valueOK("1,3,ge 5 AND lt 9,11", 13));
 }
 
+BOOST_AUTO_TEST_CASE(test_two_ranges)
+{
+  // Each range is an alternative of its own
+  DataFilter filter;
+  filter.setDataFilter("q", "ge 1 AND le 2,ge 5 AND le 6");
+  BOOST_CHECK(!filter.valueOK("q", 0));
+  BOOST_CHECK(filter.valueOK("q", 1));
+  BOOST_CHECK(filter.valueOK("q", 2));
+  BOOST_CHECK(!filter.valueOK("q", 3));
+  BOOST_CHECK(!filter.valueOK("q", 4));
+  BOOST_CHECK(filter.valueOK("q", 5));
+  BOOST_CHECK(filter.valueOK("q", 6));
+  BOOST_CHECK(!filter.valueOK("q", 7));
+  BOOST_CHECK_EQUAL(filter.getSqlClause("q", "f"), "(f <= 6 AND f >= 5 OR f <= 2 AND f >= 1)");
+}
+
+BOOST_AUTO_TEST_CASE(test_sql_of_one_range)
+{
+  DataFilter filter;
+  filter.setDataFilter("q", "1,3,ge 5 AND lt 9,11");
+  BOOST_CHECK_EQUAL(filter.getSqlClause("q", "f"), "(f < 9 AND f >= 5 OR f = 1 OR f = 3 OR f = 11)");
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 BOOST_AUTO_TEST_SUITE_END()

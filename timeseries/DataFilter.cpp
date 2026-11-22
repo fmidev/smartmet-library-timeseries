@@ -41,8 +41,9 @@ struct Comparison
   JoinType join;
 };
 
-// We keep AND operations at the front
-using Comparisons = std::list<Comparison>;
+// A filter is a list of alternatives, each of which is a list of comparisons that must all
+// hold. We keep the alternatives with several comparisons (AND) at the front.
+using Comparisons = std::list<std::list<Comparison>>;
 
 ComparisonType parse_comparison(const std::string& str)
 {
@@ -94,10 +95,10 @@ class DataFilter::Impl
 
       if (parts.size() == 1)
         filtermap[name].push_back(
-            Comparison{str2number(parts[0]), ComparisonType::EQ, JoinType::OR});
+            {Comparison{str2number(parts[0]), ComparisonType::EQ, JoinType::OR}});
       else if (parts.size() == 2)
         filtermap[name].push_back(
-            Comparison{str2number(parts[1]), parse_comparison(parts[0]), JoinType::OR});
+            {Comparison{str2number(parts[1]), parse_comparison(parts[0]), JoinType::OR}});
       else if (parts.size() == 5)
       {
         // "lt X OR gt X" etc
@@ -106,16 +107,15 @@ class DataFilter::Impl
         auto join = parse_join(parts[2]);
         auto cmp2 = parse_comparison(parts[3]);
         auto val2 = str2number(parts[4]);
-        // keep AND conditions at the front so that the loop in valueOK works correctly
+        // An AND pair is a single alternative, the parts of an OR are alternatives of their own
         if (join == JoinType::AND)
         {
-          filtermap[name].push_front(Comparison{val1, cmp1, join});
-          filtermap[name].push_front(Comparison{val2, cmp2, join});
+          filtermap[name].push_front({Comparison{val2, cmp2, join}, Comparison{val1, cmp1, join}});
         }
         else
         {
-          filtermap[name].push_back(Comparison{val1, cmp1, join});
-          filtermap[name].push_back(Comparison{val2, cmp2, join});
+          filtermap[name].push_back({Comparison{val1, cmp1, join}});
+          filtermap[name].push_back({Comparison{val2, cmp2, join}});
         }
       }
       else
@@ -140,32 +140,35 @@ class DataFilter::Impl
     if (pos == filtermap.end())
       return true;
 
-    // Initial value for joins is true, if the first comparison is AND. Otherwise start with FALSE
-    // for OR's
-    bool result = (pos->second.front().join == JoinType::AND);
+    // The value is ok if all comparisons of any alternative are true
 
-    for (const auto& comp : pos->second)
+    for (const auto& alternative : pos->second)
     {
-      bool flag = true;
+      bool result = true;
 
-      if (comp.cmp == ComparisonType::LT)
-        flag = (val < comp.value);
-      else if (comp.cmp == ComparisonType::LE)
-        flag = (val <= comp.value);
-      else if (comp.cmp == ComparisonType::EQ)
-        flag = (val == comp.value);
-      else if (comp.cmp == ComparisonType::GE)
-        flag = (val >= comp.value);
-      else
-        flag = (val > comp.value);
+      for (const auto& comp : alternative)
+      {
+        bool flag = true;
 
-      if (comp.join == JoinType::AND)
+        if (comp.cmp == ComparisonType::LT)
+          flag = (val < comp.value);
+        else if (comp.cmp == ComparisonType::LE)
+          flag = (val <= comp.value);
+        else if (comp.cmp == ComparisonType::EQ)
+          flag = (val == comp.value);
+        else if (comp.cmp == ComparisonType::GE)
+          flag = (val >= comp.value);
+        else
+          flag = (val > comp.value);
+
         result &= flag;
-      else
-        result |= flag;
+      }
+
+      if (result)
+        return true;
     }
 
-    return result;
+    return false;
   }
 
   void print() const
@@ -173,13 +176,14 @@ class DataFilter::Impl
     for (const auto& name_filters : filtermap)
     {
       printf("NAME = %s\n", name_filters.first.c_str());
-      for (const auto& filter : name_filters.second)
-      {
-        printf("\t%s %d (%d)\n",
-               comparison_str[static_cast<int>(filter.cmp)],
-               filter.value,
-               int(filter.join));
-      }
+      for (const auto& alternative : name_filters.second)
+        for (const auto& filter : alternative)
+        {
+          printf("\t%s %d (%d)\n",
+                 comparison_str[static_cast<int>(filter.cmp)],
+                 filter.value,
+                 int(filter.join));
+        }
     }
   }
 
@@ -191,19 +195,24 @@ class DataFilter::Impl
     if (pos == filtermap.end())
       return ret;
 
+    // AND binds tighter than OR in SQL, hence the alternatives need no parentheses
+
     ret += '(';
-    for (const auto& filter : pos->second)
+    for (const auto& alternative : pos->second)
     {
       if (ret != "(")
+        ret += " OR ";
+
+      bool first = true;
+      for (const auto& filter : alternative)
       {
-        if (filter.join == JoinType::AND)
+        if (!first)
           ret += " AND ";
-        else
-          ret += " OR ";
+        first = false;
+        ret += dbfield;
+        ret += comparison_sql[static_cast<int>(filter.cmp)];
+        ret += Fmi::to_string(filter.value);
       }
-      ret += dbfield;
-      ret += comparison_sql[static_cast<int>(filter.cmp)];
-      ret += Fmi::to_string(filter.value);
     }
     ret += ')';
     return ret;
