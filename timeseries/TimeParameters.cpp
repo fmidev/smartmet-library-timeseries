@@ -10,6 +10,7 @@
 #include <spine/Location.h>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <strings.h>
 #include <vector>
 
@@ -102,7 +103,11 @@ TimeParameters::TimeParameters()
       {
         Fmi::DateTime time_t_epoch(Fmi::Date(1970, 1, 1));
         Fmi::TimeDuration diff = args.ldt.utc_time() - time_t_epoch;
-        return Value(diff.total_seconds());
+        // An integer Value is an int, which overflows in January 2038
+        const auto seconds = diff.total_seconds();
+        if (seconds < std::numeric_limits<int>::min() || seconds > std::numeric_limits<int>::max())
+          return Value(static_cast<double>(seconds));
+        return Value(seconds);
       },
       "Requested time in seconds after 1.1.1970");
 

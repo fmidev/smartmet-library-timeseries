@@ -168,3 +168,24 @@ BOOST_AUTO_TEST_CASE(test_params)
     }
     // Silence boost::test warning about no tests
 }
+
+// The epoch time does not fit into an int after January 2038
+BOOST_AUTO_TEST_CASE(test_epochtime_after_2038)
+{
+    BOOST_TEST_MESSAGE("+ [epochtime after 2038]");
+
+    Fmi::LocalDateTime ldt2040(Fmi::DateTime(Fmi::Date(2040, 1, 1), Fmi::TimeDuration(0, 0, 0)), tz);
+    TimeParameterArgs args(ldt2040, now, loc1, tz_name, timezones, outlocale, *timeformatter, timeformat);
+
+    const TS::Value ret = TimeParameters::instance("epochtime", args);
+
+    double seconds = 0;
+    if (const auto* ivalue = std::get_if<int>(&ret))
+        seconds = *ivalue;
+    else if (const auto* dvalue = std::get_if<double>(&ret))
+        seconds = *dvalue;
+    else
+        BOOST_ERROR("Expected a number for epochtime");
+
+    BOOST_CHECK_EQUAL(seconds, 2208988800.0);
+}
