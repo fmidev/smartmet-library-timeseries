@@ -1646,6 +1646,41 @@ void time_aggregation_with_selected_times()
  */
 // ----------------------------------------------------------------------
 
+// The sum of longitudes and latitudes used to be wrapped in an endless loop if it was negative
+void sum_t_lonlat_negative()
+{
+  using namespace TS;
+
+  Fmi::TimeZonePtr zone(tz_eet_name);
+
+  TimeSeries timeseries;
+  for (int hour = 0; hour < 3; hour++)
+    timeseries.push_back(TimedValue(
+        Fmi::LocalDateTime(Fmi::DateTime(Fmi::Date(2015, 3, 2), Fmi::Hours(hour)), zone),
+        LonLat(-100, -50)));
+
+  DataFunction pfInner(FunctionId::Sum, FunctionType::TimeFunction);
+  pfInner.setAggregationIntervalBehind(180);
+  pfInner.setAggregationIntervalAhead(0);
+  DataFunctions pfs;
+  pfs.innerFunction = pfInner;
+
+  const auto times = timeseries.getTimes();
+  TimeSeriesPtr result = Aggregator::aggregate(timeseries, pfs, times);
+
+  if (result->empty())
+    TEST_FAILED("Expected a result for the sum of negative coordinates");
+
+  const auto* lonlat = std::get_if<LonLat>(&result->back().value);
+  if (lonlat == nullptr)
+    TEST_FAILED("Expected a LonLat value");
+  if (std::abs(lonlat->lon) > 180 || std::abs(lonlat->lat) > 90)
+    TEST_FAILED("The sum of coordinates is not in the valid range: " +
+                std::to_string(lonlat->lon) + "," + std::to_string(lonlat->lat));
+
+  TEST_PASSED();
+}
+
 class tests : public tframe::tests
 {
   virtual const char* error_message_prefix() const { return "\n\t"; }
@@ -1702,6 +1737,7 @@ class tests : public tframe::tests
     TEST(mean_t_a_with_range);
 
     TEST(time_aggregation_with_selected_times);
+    TEST(sum_t_lonlat_negative);
   }
 };
 

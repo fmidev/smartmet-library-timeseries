@@ -370,10 +370,15 @@ LonLat StatCalculator::getLonLatStatValue(const DataFunction &func) const
       double lon_sum = std::accumulate(lon_vector.begin(), lon_vector.end(), 0.0);
       double lat_sum = std::accumulate(lat_vector.begin(), lat_vector.end(), 0.0);
 
-      while (abs(lon_sum) > 180)
+      // Note: a negative sum must be wrapped upwards, subtracting would never end
+      while (lon_sum > 180)
         lon_sum -= 180;
-      while (abs(lat_sum) > 90)
+      while (lon_sum < -180)
+        lon_sum += 180;
+      while (lat_sum > 90)
         lat_sum -= 90;
+      while (lat_sum < -90)
+        lat_sum += 90;
 
       return {lon_sum, lat_sum};
     }
