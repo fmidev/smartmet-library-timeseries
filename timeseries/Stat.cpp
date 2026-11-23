@@ -1152,6 +1152,10 @@ bool Stat::get_subvector(DataVector& subvector,
 {
   try
   {
+    // No data, the result is the missing value
+    if (itsData.empty())
+      return false;
+
     if (invalid_timestamps())
     {
       if (startTime != not_a_date_time || endTime != not_a_date_time)

@@ -927,6 +927,21 @@ void missing_value()
  */
 // ----------------------------------------------------------------------
 
+// Statistics of an empty data set are missing values (used to read an empty vector)
+void empty_data()
+{
+  Stat stat(32700.0);
+
+  if (stat.mean() != 32700.0)
+    TEST_FAILED("Mean of no data should be the missing value");
+  if (stat.max() != 32700.0)
+    TEST_FAILED("Maximum of no data should be the missing value");
+  if (stat.sum() != 32700.0)
+    TEST_FAILED("Sum of no data should be the missing value");
+
+  TEST_PASSED();
+}
+
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
@@ -947,6 +962,7 @@ class tests : public tframe::tests
     TEST(stddev);
     TEST(variance);
     TEST(missing_value);
+    TEST(empty_data);
     TEST(degrees);
     TEST(nearest);
     TEST(interpolate);
