@@ -292,6 +292,39 @@ void weighted_mean()
   TEST_PASSED();
 }
 
+void weighted_mean_direction()
+{
+  // Directions which do not wrap around must give the same time weighted mean as plain values
+  auto data = get_data_vector_t();
+  for (auto& item : data)
+    item.value *= 10;
+  Stat stat(data);
+  stat.useDegrees(true);
+
+  double mean = stat.mean();
+  if (std::abs(mean - 33.125) > 1e-9)
+  {
+    std::stringstream ss;
+    ss << "Weighted mean direction of {20, 10, 50, 30, 40} and times "
+          "{14:00,15:00,17:00,20:00,22:00} is 33.125, not "
+       << mean;
+    TEST_FAILED(ss.str());
+  }
+
+  Stat plain(data);
+  double expected = plain.stddev();
+  double stddev = stat.stddev();
+  if (std::abs(stddev - expected) > 1e-9)
+  {
+    std::stringstream ss;
+    ss << "Weighted standard deviation of the directions should be " << expected << ", not "
+       << stddev;
+    TEST_FAILED(ss.str());
+  }
+
+  TEST_PASSED();
+}
+
 void change()
 {
   Stat stat(get_data_vector_t());
@@ -953,6 +986,7 @@ class tests : public tframe::tests
     TEST(max);
     TEST(mean);
     TEST(weighted_mean);
+    TEST(weighted_mean_direction);
     TEST(change);
     TEST(trend);
     TEST(count);

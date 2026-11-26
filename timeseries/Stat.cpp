@@ -540,13 +540,16 @@ double Stat::mean(const Fmi::DateTime& startTime /*= not_a_date_time */,
 
     if (itsDegrees)
     {
+      // The directions are unwrapped and weighted as in the plain mean below
       double previousDirection = 0;
       double directionSum = 0;
+      double weightSum = 0;
       for (unsigned int i = 0; i < subvector.size(); i++)
       {
+        const double w = (itsWeights ? subvector[i].weight : 1.0);
         if (i == 0)
         {
-          directionSum = subvector[i].value;
+          directionSum = w * subvector[i].value;
           previousDirection = subvector[i].value;
         }
         else
@@ -559,12 +562,13 @@ double Stat::mean(const Fmi::DateTime& startTime /*= not_a_date_time */,
           else if (diff > MODULO_VALUE_360 / 2.0)
             direction -= MODULO_VALUE_360;
 
-          directionSum += direction;
+          directionSum += w * direction;
           previousDirection = direction;
         }
+        weightSum += w;
       }
 
-      double mean = directionSum / subvector.size();
+      double mean = directionSum / weightSum;
       mean -= (MODULO_VALUE_360 * floor(mean / MODULO_VALUE_360));
       return mean;
     }
@@ -964,15 +968,19 @@ double Stat::stddev_dir(const Fmi::DateTime& startTime /*= not_a_date_time */,
     if (!get_subvector(subvector, startTime, endTime) || subvector.empty())
       return itsMissingValue;
 
+    // The directions are weighted as in the plain variance
     double sum = 0;
     double squaredSum = 0;
+    double weightSum = 0;
     double previousDirection = 0;
     for (unsigned int i = 0; i < subvector.size(); i++)
     {
+      const double w = (itsWeights ? subvector[i].weight : 1.0);
+      weightSum += w;
       if (i == 0)
       {
-        sum = subvector[i].value;
-        squaredSum = subvector[i].value * subvector[i].value;
+        sum = w * subvector[i].value;
+        squaredSum = w * subvector[i].value * subvector[i].value;
         previousDirection = subvector[i].value;
       }
       else
@@ -989,17 +997,17 @@ double Stat::stddev_dir(const Fmi::DateTime& startTime /*= not_a_date_time */,
           while (dir > MODULO_VALUE_360 / 2.0)
             dir -= MODULO_VALUE_360;
         }
-        sum += dir;
-        squaredSum += dir * dir;
+        sum += w * dir;
+        squaredSum += w * dir * dir;
         previousDirection = dir;
       }
     }
     auto n = subvector.size();
-    double tmp = squaredSum - sum * sum / n;  // population variance
+    double tmp = squaredSum / weightSum - (sum / weightSum) * (sum / weightSum);  // population
     if (tmp < 0 || n < 2)
       return 0.0;
 
-    return sqrt(tmp / (n - 1));  // sample standard deviation
+    return sqrt(tmp * n / (n - 1));  // sample standard deviation
   }
   catch (...)
   {
