@@ -1681,6 +1681,48 @@ void sum_t_lonlat_negative()
   TEST_PASSED();
 }
 
+void nanmax_t_strings_with_missing_values()
+{
+  using namespace TS;
+
+  Fmi::TimeZonePtr zone(tz_eet_name);
+  auto t = [&](int hour)
+  { return Fmi::LocalDateTime(Fmi::DateTime(Fmi::Date(2015, 3, 2), Fmi::Hours(hour)), zone); };
+
+  // A missing value before and after a string
+  TimeSeries timeseries;
+  timeseries.push_back(TimedValue(t(0), None()));
+  timeseries.push_back(TimedValue(t(1), std::string("a")));
+  timeseries.push_back(TimedValue(t(2), None()));
+
+  DataFunction pf(FunctionId::Maximum, FunctionType::TimeFunction);
+  pf.setIsNaNFunction(true);
+  pf.setAggregationIntervalBehind(60);
+  pf.setAggregationIntervalAhead(0);
+  DataFunctions pfs;
+  pfs.innerFunction = pf;
+
+  TimeSeriesPtr result;
+  try
+  {
+    result = Aggregator::aggregate(timeseries, pfs, timeseries.getTimes());
+  }
+  catch (const std::exception& e)
+  {
+    TEST_FAILED(std::string("nanmax_t over strings and missing values threw: ") + e.what());
+  }
+
+  // [None, "a"] and ["a", None]: the missing value is ignored
+  for (std::size_t i = 1; i < 3; i++)
+  {
+    const auto* str = std::get_if<std::string>(&(*result)[i].value);
+    if (str == nullptr || *str != "a")
+      TEST_FAILED("Expected 'a' at index " + std::to_string(i));
+  }
+
+  TEST_PASSED();
+}
+
 class tests : public tframe::tests
 {
   virtual const char* error_message_prefix() const { return "\n\t"; }
@@ -1738,6 +1780,7 @@ class tests : public tframe::tests
 
     TEST(time_aggregation_with_selected_times);
     TEST(sum_t_lonlat_negative);
+    TEST(nanmax_t_strings_with_missing_values);
   }
 };
 

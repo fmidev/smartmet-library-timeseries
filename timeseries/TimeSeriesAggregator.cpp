@@ -446,6 +446,17 @@ Value StatCalculator::getStatValue(const DataFunction &func, bool useWeights) co
         return None();
       ret = result;
     }
+    else if (missingValuesPresent)
+    {
+      // A nan function on strings, times or coordinates: ignore the missing values
+      StatCalculator valid(*this);
+      valid.itsTimeSeries.clear();
+      for (const TimedValue &tv : itsTimeSeries)
+        if (!std::get_if<None>(&(tv.value)))
+          valid.itsTimeSeries.push_back(tv);
+      if (!valid.itsTimeSeries.empty())
+        ret = valid.getStatValue(func, useWeights);
+    }
     else if (!itsTimeSeries.empty())
     {
       Value value(itsTimeSeries[0].value);
