@@ -113,6 +113,11 @@ void timesteps()
   if (!fails({{"timesteps", "5"}, {"endtime", "200808061200"}}))
     TEST_FAILED("timesteps and endtime are mutually exclusive");
 
+  // The length of the period must not overflow
+  if (!fails({{"timestep", "1440"}, {"timesteps", "3000000"}}))
+    TEST_FAILED("timestep * timesteps overflowing an unsigned int should be rejected, got " +
+                str(parse({{"timestep", "1440"}, {"timesteps", "3000000"}}).endTime));
+
   TEST_PASSED();
 }
 

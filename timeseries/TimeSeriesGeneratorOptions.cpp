@@ -14,7 +14,9 @@
 #include <spine/Convenience.h>
 #include <spine/HTTP.h>
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -219,7 +221,13 @@ void parse_endtime(TimeSeriesGeneratorOptions& options, const Spine::HTTP::Reque
     // one
     if (!options.timeStep)
       options.timeStep = default_timestep;
-    options.endTime = options.startTime + Fmi::Minutes(*options.timeStep * *options.timeSteps);
+    const auto minutes = std::uint64_t(*options.timeStep) * *options.timeSteps;
+    if (minutes > static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
+      throw Fmi::Exception(BCP, "Too long a period: timestep * timesteps is too large")
+          .addParameter("timestep", std::to_string(*options.timeStep))
+          .addParameter("timesteps", std::to_string(*options.timeSteps))
+          .disableStackTrace();
+    options.endTime = options.startTime + Fmi::Minutes(static_cast<int>(minutes));
   }
   else
   {
