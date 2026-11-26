@@ -321,7 +321,9 @@ std::string extract_limits(const std::string& theString)
       return "";
 
     auto pos2 = theString.find(']', pos1);
-    if (pos2 == std::string::npos && pos2 != theString.size() - 1)
+    // Only white space may follow the modifier
+    if (pos2 == std::string::npos ||
+        theString.find_first_not_of(" \t", pos2 + 1) != std::string::npos)
       throw Fmi::Exception(BCP, "Invalid function modifier in '" + theString + "'!");
 
     return theString.substr(pos1 + 1, pos2 - pos1 - 1);

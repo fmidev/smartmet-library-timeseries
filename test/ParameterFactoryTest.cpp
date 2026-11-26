@@ -74,6 +74,20 @@ BOOST_AUTO_TEST_CASE(percentiles)
   BOOST_CHECK_THROW(factory.parseNameAndFunctions("percentage_a[5](temperature)"), Fmi::Exception);
 }
 
+BOOST_AUTO_TEST_CASE(text_after_function_modifier)
+{
+  const auto& factory = TS::ParameterFactory::instance();
+
+  BOOST_CHECK_NO_THROW(factory.parseNameAndFunctions("mean_t[0:10](temperature/1h)"));
+  BOOST_CHECK_NO_THROW(factory.parseNameAndFunctions("mean_t[0:10] (temperature/1h)"));
+  BOOST_CHECK_THROW(factory.parseNameAndFunctions("mean_t[0:10]x(temperature/1h)"),
+                    Fmi::Exception);
+  BOOST_CHECK_THROW(factory.parseNameAndFunctions("percentage_t[0:60][1:2](temperature)"),
+                    Fmi::Exception);
+  BOOST_CHECK_THROW(factory.parseNameAndFunctions("mean_t[0:10(temperature/1h)"),
+                    Fmi::Exception);
+}
+
 BOOST_AUTO_TEST_CASE(colons_in_parameter_names)
 {
   const auto& factory = TS::ParameterFactory::instance();
