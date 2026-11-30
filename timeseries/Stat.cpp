@@ -9,6 +9,8 @@
 #include <iterator>
 #include <ostream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace SmartMet
 {
@@ -222,6 +224,59 @@ bool extract_subvector(const DataVector& data,
     throw Fmi::Exception::Trace(BCP, "Operation failed!");
   }
 }
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Sorted values where each value is repeated as many times as its weight says
+ *
+ * The weights are durations in seconds, hence a vector with the repeated values would have
+ * for example 86400 elements for one day of data, no matter how few the values are. The
+ * elements of that sorted vector are found here from the cumulative counts of the sorted
+ * distinct values instead.
+ */
+// ----------------------------------------------------------------------
+
+class RepeatedValues
+{
+ public:
+  RepeatedValues(const DataVector& data, bool useWeights)
+  {
+    itsValues.reserve(data.size());
+    for (const DataItem& item : data)
+    {
+      const auto count = static_cast<std::size_t>(useWeights ? item.weight : 1.0);
+      if (count > 0)
+        itsValues.emplace_back(item.value, count);
+    }
+    std::sort(itsValues.begin(),
+              itsValues.end(),
+              [](const Value& a, const Value& b) { return a.first < b.first; });
+
+    // Convert the counts to the number of elements up to and including each value
+    for (auto& value : itsValues)
+    {
+      itsSize += value.second;
+      value.second = itsSize;
+    }
+  }
+
+  std::size_t size() const { return itsSize; }
+
+  // The element at the given position of the sorted vector of repeated values
+  double operator[](std::size_t pos) const
+  {
+    const auto it = std::upper_bound(itsValues.begin(),
+                                     itsValues.end(),
+                                     pos,
+                                     [](std::size_t p, const Value& v) { return p < v.second; });
+    return it->first;
+  }
+
+ private:
+  using Value = std::pair<double, std::size_t>;
+  std::vector<Value> itsValues;
+  std::size_t itsSize = 0;
+};
 
 }  // namespace
 
@@ -786,31 +841,17 @@ double Stat::median(const Fmi::DateTime& startTime /*= not_a_date_time */,
     if (subvector.size() == 1)
       return subvector[0].value;
 
-    vector<double> double_vector;
+    // Weights repeat the values
+    const RepeatedValues values(subvector, itsWeights);
+    const std::size_t vector_size = values.size();
 
-    for (const DataItem& item : subvector)
-    {
-      double_vector.insert(double_vector.end(),
-                           static_cast<std::size_t>(itsWeights ? item.weight : 1.0),
-                           item.value);
-    }
+    if (vector_size == 0)
+      return itsMissingValue;
 
-    std::size_t vector_size = double_vector.size();
+    if (vector_size % 2 == 0)
+      return (values[(vector_size / 2) - 1] + values[vector_size / 2]) / 2.0;
 
-    std::size_t middle_index = (vector_size / 2) + 1;
-
-    auto middle_pos = double_vector.begin();
-    std::advance(middle_pos, middle_index);
-    partial_sort(double_vector.begin(), middle_pos, double_vector.end());
-
-    if (double_vector.size() % 2 == 0)
-    {
-      return ((double_vector[static_cast<std::size_t>((vector_size / 2) - 1)] +
-               double_vector[(vector_size / 2)]) /
-              2.0);
-    }
-
-    return double_vector[static_cast<std::size_t>(((vector_size + 1) / 2) - 1)];
+    return values[vector_size / 2];
   }
   catch (...)
   {
@@ -830,15 +871,11 @@ double Stat::percentile(double p,
       return itsMissingValue;
 
     // Weights repeat the values, as in median()
-    vector<double> values;
-    for (const DataItem& item : subvector)
-      values.insert(
-          values.end(), static_cast<std::size_t>(itsWeights ? item.weight : 1.0), item.value);
+    const RepeatedValues values(subvector, itsWeights);
 
-    if (values.empty())
+    if (values.size() == 0)
       return itsMissingValue;
 
-    std::sort(values.begin(), values.end());
     const double pos = std::clamp(p, 0.0, 100.0) / 100.0 * static_cast<double>(values.size() - 1);
     const auto lo = static_cast<std::size_t>(std::floor(pos));
     const auto hi = static_cast<std::size_t>(std::ceil(pos));
