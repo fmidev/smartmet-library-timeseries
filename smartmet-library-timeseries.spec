@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: SmartMet Timeseries classes
 Name: %{SPECNAME}
-Version: 26.11.30
+Version: 26.12.2
 Release: 1%{?dist}.fmi
 License: MIT
 Group: BrainStorm/Development
@@ -22,15 +22,15 @@ BuildRequires: gcc-c++
 BuildRequires: make
 BuildRequires: rpm-build
 BuildRequires: smartmet-utils-devel >= 26.4.28
-BuildRequires: smartmet-library-macgyver-devel >= 26.10.16
-BuildRequires: smartmet-library-newbase-devel >= 26.10.16
-BuildRequires: smartmet-library-spine-devel >= 26.10.25-2
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.2
+BuildRequires: smartmet-library-newbase-devel >= 26.12.2
+BuildRequires: smartmet-library-spine-devel >= 26.12.2
 %if %{with tests}
 BuildRequires: smartmet-library-regression
 %endif
 Requires: %{smartmet_boost}-system
 Requires: %{smartmet_boost}-thread
-Requires: smartmet-library-spine >= 26.10.25-2
+Requires: smartmet-library-spine >= 26.12.2
 Requires: ctpp2
 
 #TestRequires: %{smartmet_boost}-devel
@@ -38,7 +38,7 @@ Requires: ctpp2
 #TestRequires: make
 #TestRequires: smartmet-library-regression
 #TestRequires: smartmet-utils-devel
-#TestRequires: smartmet-library-spine-devel
+#TestRequires: smartmet-library-spine-devel >= 26.12.2
 #TestRequires: smartmet-timezones
 Provides: %{SPECNAME}
 
@@ -49,9 +49,9 @@ FMI BrainStorm Timeseries Library
 Summary: SmartMet Timeseries development files
 Group: SmartMet/Development
 Requires: %{smartmet_boost}-devel
-Requires: smartmet-library-macgyver-devel >= 26.10.16
-Requires: smartmet-library-newbase-devel >= 26.10.16
-Requires: smartmet-library-spine-devel >= 26.10.25-2
+Requires: smartmet-library-macgyver-devel >= 26.12.2
+Requires: smartmet-library-newbase-devel >= 26.12.2
+Requires: smartmet-library-spine-devel >= 26.12.2
 Requires: %{SPECNAME} = %{version}-%{release}
 %description -n %{SPECNAME}-devel
 SmartMet Timeseries development files
@@ -79,6 +79,13 @@ make %{_smp_mflags}
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Wed Dec 2 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.2-1.fmi
+- Fixed the epochtime parameter for times after January 2038
+- Fixed an endless loop when summing coordinates with a negative sum
+- Stat functions return the missing value when there is no data
+- A timestep times timesteps overflowing the period length is rejected
+- Removed the unused StationParameters function map
+
 * Mon Nov 30 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.11.30-1.fmi
 - Median and percentile aggregation is several hundred times faster for windows of a day or more,
   the values are no longer repeated once for every second of their weight before sorting
