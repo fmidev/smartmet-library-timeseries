@@ -449,8 +449,9 @@ Value StatCalculator::getStatValue(const DataFunction &func, bool useWeights) co
     else if (missingValuesPresent)
     {
       // A nan function on strings, times or coordinates: ignore the missing values
-      StatCalculator valid(*this);
-      valid.itsTimeSeries.clear();
+      // (itsDataVector is empty here, so only the time step needs to be copied)
+      StatCalculator valid;
+      valid.itsTimestep = itsTimestep;
       for (const TimedValue &tv : itsTimeSeries)
         if (!std::get_if<None>(&(tv.value)))
           valid.itsTimeSeries.push_back(tv);
