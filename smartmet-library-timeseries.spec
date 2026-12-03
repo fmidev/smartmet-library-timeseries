@@ -4,7 +4,7 @@
 Summary: SmartMet Timeseries classes
 Name: %{SPECNAME}
 Version: 26.12.3
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: BrainStorm/Development
 URL: https://github.com/fmidev/smartmet-library-timeseries
@@ -79,6 +79,12 @@ make %{_smp_mflags}
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-2.fmi
+- Fixed data filters with several AND ranges
+- Include the selected days in the hash of the time series generator options
+- nan aggregation of strings, times and coordinates ignores missing values
+- Use the time weights in the mean and standard deviation of directions
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-1.fmi
 - Reject text after the modifier of an aggregation function
 - Repackaged due to the ABI change of the date library in macgyver
