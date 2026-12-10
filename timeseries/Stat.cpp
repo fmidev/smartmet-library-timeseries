@@ -186,7 +186,8 @@ bool extract_subvector(const DataVector& data,
           return false;
         subvector.emplace_back(data[0].time, data[0].value, 1.0);
       }
-      return true;
+      // A single value outside the period gives no data, as with longer vectors
+      return !subvector.empty();
     }
 
 #ifdef MYDEBUG
@@ -647,7 +648,7 @@ double Stat::max(const Fmi::DateTime& startTime /*= not_a_date_time */,
 #endif
     DataVector subvector;
 
-    if (!get_subvector(subvector, startTime, endTime))
+    if (!get_subvector(subvector, startTime, endTime) || subvector.empty())
       return itsMissingValue;
 
     return std::max_element(subvector.begin(), subvector.end(), comp_value)->value;
@@ -772,8 +773,9 @@ unsigned int Stat::count(double lowerLimit,
 #endif
     DataVector subvector;
 
+    // Casting NaN (the default missing value) to an integer would be undefined
     if (!get_subvector(subvector, startTime, endTime, false))
-      return static_cast<unsigned int>(itsMissingValue);
+      return std::isnan(itsMissingValue) ? 0 : static_cast<unsigned int>(itsMissingValue);
 
     unsigned int occurrences = 0;
 

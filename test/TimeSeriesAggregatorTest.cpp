@@ -868,6 +868,34 @@ void interpolatedir_t()
   TEST_PASSED();
 }
 
+// A function which cannot produce a value must give a missing value, not kFloatMissing
+void circlemean_t_unreliable()
+{
+  using namespace TS;
+  Fmi::TimeZonePtr zone(tz_eet_name);
+  TimeSeries timeseries;
+  const double dirs[] = {0.0, 90.0, 180.0, 270.0};
+  for (int i = 0; i < 4; i++)
+    timeseries.push_back(TimedValue(
+        Fmi::LocalDateTime(Fmi::DateTime(Fmi::Date(2015, 3, 2), Fmi::Hours(i)), zone), dirs[i]));
+
+  DataFunction pf(FunctionId::CircleMean, FunctionType::TimeFunction);
+  pf.setAggregationIntervalBehind(180);
+  pf.setAggregationIntervalAhead(0);
+  pf.setIsDirFunction(true);
+  DataFunctions pfs;
+  pfs.innerFunction = pf;
+
+  const auto times = timeseries.getTimes();
+  TimeSeriesPtr result = Aggregator::aggregate(timeseries, pfs, times);
+
+  const auto& last = result->back();
+  if (!std::get_if<None>(&last.value))
+    TEST_FAILED("Circlemean of opposing directions should be missing, not\n" + to_string(*result) + "size " + std::to_string(result->size()));
+
+  TEST_PASSED();
+}
+
 void min_t()
 {
   std::string test_result =
@@ -1252,7 +1280,7 @@ void trend_t()
       to_string(*execute_time_aggregation_function(TS::FunctionId::Trend, 120, 0));
 
   std::string expected_result =
-      "2015-Mar-03 00:00:00 EET -> 32700\n"
+      "2015-Mar-03 00:00:00 EET -> nan\n"
       "2015-Mar-03 01:00:00 EET -> 100\n"
       "2015-Mar-03 02:00:00 EET -> 100\n"
       "2015-Mar-03 03:00:00 EET -> 100\n"
@@ -1781,6 +1809,7 @@ class tests : public tframe::tests
     TEST(time_aggregation_with_selected_times);
     TEST(sum_t_lonlat_negative);
     TEST(nanmax_t_strings_with_missing_values);
+    TEST(circlemean_t_unreliable);
   }
 };
 

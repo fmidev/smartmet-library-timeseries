@@ -255,6 +255,24 @@ void max()
   TEST_PASSED();
 }
 
+// A single value outside the requested period is no data, not an empty result
+void single_value_outside_period()
+{
+  const Fmi::DateTime t(Fmi::Date(2015, 3, 2), Fmi::Hours(12));
+  DataVector data;
+  data.emplace_back(t, 5.0);
+  Stat stat(data, -999.0);
+
+  const auto start = t + Fmi::Hours(1);
+  const auto end = t + Fmi::Hours(2);
+  if (stat.max(start, end) != -999.0)
+    TEST_FAILED("Max of a value outside the period should be missing");
+  if (stat.mean(start, end) != -999.0)
+    TEST_FAILED("Mean of a value outside the period should be missing");
+
+  TEST_PASSED();
+}
+
 void mean()
 {
   Stat stat(get_data_vector_t());
@@ -984,6 +1002,7 @@ class tests : public tframe::tests
     TEST(integ);
     TEST(min);
     TEST(max);
+    TEST(single_value_outside_period);
     TEST(mean);
     TEST(weighted_mean);
     TEST(weighted_mean_direction);

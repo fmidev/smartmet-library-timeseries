@@ -441,8 +441,9 @@ Value StatCalculator::getStatValue(const DataFunction &func, bool useWeights) co
     if (!itsDataVector.empty())
     {
       double result = getDoubleStatValue(func, useWeights);
-      if (result == kFloatMissing &&
-          (func.id() == FunctionId::Nearest || func.id() == FunctionId::Interpolate))
+      // Stat returns kFloatMissing when it cannot produce a value (an unreliable circular
+      // mean, missing values in the window etc). Empty or NaN input may also give NaN.
+      if (result == kFloatMissing || std::isnan(result))
         return None();
       ret = result;
     }
