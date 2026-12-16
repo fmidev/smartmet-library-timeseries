@@ -569,6 +569,14 @@ LocalTimeList generate(const TimeSeriesGeneratorOptions& theOptions,
     else
       endtime = Fmi::LocalDateTime(theOptions.endTime, theZone);
 
+    // A period ending before its start has no times. The end time would otherwise be accepted
+    // as the last time of the period, although it is before the start time. The end time does
+    // not limit a requested number of times, which may then be before the start time.
+
+    if (!theOptions.timeSteps && !starttime.is_not_a_date_time() &&
+        !endtime.is_not_a_date_time() && starttime > endtime)
+      return {};
+
     // Start generating a set of unique local times
 
     std::set<Fmi::LocalDateTime> times;

@@ -432,6 +432,65 @@ void datatimes_day()
 
 // Requesting zero timesteps gives no times in any mode
 
+// A period which ends before it starts has no times. The end time used to be returned if it was
+// one of the times: the next producer of a producer sequence (producer=a;b), which continues one
+// minute after the last time of the previous producer, repeated the last time of a period the
+// previous producer had covered completely.
+
+void period_ending_before_its_start()
+{
+  using namespace SmartMet::TimeSeries;
+
+  auto tlist = std::make_shared<TimeSeriesGeneratorOptions::TimeList::element_type>();
+  for (int hour = 0; hour <= 12; hour += 3)
+    tlist->push_back(Fmi::DateTime(Fmi::Date(2012, 11, 13), Fmi::Hours(hour)));
+
+  auto tz = timezones.time_zone_from_string("Europe/Helsinki");
+
+  for (auto mode : {TimeSeriesGeneratorOptions::Mode::TimeSteps,
+                    TimeSeriesGeneratorOptions::Mode::FixedTimes,
+                    TimeSeriesGeneratorOptions::Mode::DataTimes,
+                    TimeSeriesGeneratorOptions::Mode::GraphTimes})
+  {
+    TimeSeriesGeneratorOptions opt;
+    opt.mode = mode;
+    opt.startTimeUTC = true;
+    opt.endTimeUTC = true;
+    // The end time is one of the times in every mode: 09 UTC is 11 o'clock in Helsinki
+    opt.endTime = Fmi::DateTime(Fmi::Date(2012, 11, 13), Fmi::Hours(9));
+    opt.startTime = opt.endTime + Fmi::Minutes(1);
+    opt.timeStep = 60;
+    opt.timeList.insert(1100);
+    opt.setDataTimes(tlist, false);
+
+    std::string ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+    if (!ret.empty())
+      TEST_FAILED("A period ending before its start should have no times in mode " +
+                  Fmi::to_string(static_cast<int>(mode)) + ", got:\n" + ret);
+
+    // The end time itself is still the only time of a period of one time
+    opt.startTime = opt.endTime;
+    ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+    if (ret != "2012-Nov-13 11:00:00 EET\n")
+      TEST_FAILED("A period of one time should have that time in mode " +
+                  Fmi::to_string(static_cast<int>(mode)) + ", got:\n" + ret);
+
+    // A requested number of data times is not limited by the end time, which is then the
+    // original start time of the request also when a producer sequence is continued
+    if (mode == TimeSeriesGeneratorOptions::Mode::DataTimes)
+    {
+      opt.startTime = opt.endTime + Fmi::Minutes(1);
+      opt.timeSteps = 1;
+      ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+      if (ret != "2012-Nov-13 14:00:00 EET\n")
+        TEST_FAILED("The requested number of data times should not depend on the end time, got:\n" +
+                    ret);
+    }
+  }
+
+  TEST_PASSED();
+}
+
 void zero_timesteps()
 {
   using namespace SmartMet::TimeSeries;
@@ -784,6 +843,7 @@ class tests : public tframe::tests
     TEST(datatimes);
     TEST(datatimes_day);
     TEST(zero_timesteps);
+    TEST(period_ending_before_its_start);
     TEST(datatimes_climatology);
   }
 };
