@@ -194,15 +194,20 @@ void parse_startstep(TimeSeriesGeneratorOptions& options, const Spine::HTTP::Req
   }
 }
 
-// Upper limit in days for the time span needed to generate the requested number
-// of fixed time steps. Used only for establishing a safe end time, the time
+// Upper limit in days for the time span needed to generate the requested number of time
+// steps when only some of the times are selected: fixed times of the day (hour, time) or
+// some days of the month (day). Used only for establishing a safe end time, the time
 // generator itself stops once it has generated the requested number of steps.
 
-int fixed_times_span_in_days(const TimeSeriesGeneratorOptions& options)
+int selected_times_span_in_days(const TimeSeriesGeneratorOptions& options,
+                                std::uint64_t steps_per_day)
 {
-  // Number of selected days needed. The extra day is for a possibly partial first day.
-  const auto steps_per_day = options.timeList.size();
-  std::uint64_t days = (*options.timeSteps + steps_per_day - 1) / steps_per_day + 1;
+  // Number of selected days needed if every one of them produces all its steps
+  std::uint64_t days = (*options.timeSteps + steps_per_day - 1) / steps_per_day;
+
+  // The first day may be a partial one, and the days when daylight saving time begins
+  // lack the local times of the skipped hour
+  days += 2 + days / 180;
 
   // Any period of 62 days contains each day of the month at least once
   if (!options.days.empty())
@@ -236,22 +241,38 @@ void parse_endtime(TimeSeriesGeneratorOptions& options, const Spine::HTTP::Reque
       }
     }
   }
-  else if (!!options.timeSteps && options.mode == TimeSeriesGeneratorOptions::FixedTimes &&
-           !options.timeList.empty())
-  {
-    // With hour/time selections the steps are picked from consecutive days and not at
-    // the default one hour timestep. The end time must cover all the requested steps,
-    // since it limits for example how much observation data is read.
-    options.endTimeUTC = options.startTimeUTC;
-    options.endTime = options.startTime + Fmi::Hours(24 * fixed_times_span_in_days(options));
-  }
   else if (!!options.timeSteps)
   {
+    // The end time must cover all the requested steps, since it limits for example how
+    // much observation data is read
     options.endTimeUTC = options.startTimeUTC;
+
+    if (options.mode == TimeSeriesGeneratorOptions::FixedTimes && !options.timeList.empty())
+    {
+      // With hour/time selections the steps are picked from consecutive days and not at
+      // the default one hour timestep
+      const auto days = selected_times_span_in_days(options, options.timeList.size());
+      options.endTime = options.startTime + Fmi::Hours(24 * days);
+      return;
+    }
+
     // If you give the number of timesteps, we must assume a default timestep unless you give
     // one
     if (!options.timeStep)
       options.timeStep = default_timestep;
+
+    // Note that the times of the data (timestep=data, graph or 0) are requested with a zero
+    // timestep, which makes the end time equal to the start time. This is a documented way
+    // to request the observations of exactly the start time.
+
+    if (!options.days.empty() && *options.timeStep > 0)
+    {
+      // The steps are picked from the selected days of the month only
+      const auto days = selected_times_span_in_days(options, 24 * 60 / *options.timeStep);
+      options.endTime = options.startTime + Fmi::Hours(24 * days);
+      return;
+    }
+
     const auto minutes = std::uint64_t(*options.timeStep) * *options.timeSteps;
     if (minutes > static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
       throw Fmi::Exception(BCP, "Too long a period: timestep * timesteps is too large")
