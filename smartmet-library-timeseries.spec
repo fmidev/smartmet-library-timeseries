@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: SmartMet Timeseries classes
 Name: %{SPECNAME}
-Version: 26.12.16
+Version: 26.12.17
 Release: 1%{?dist}.fmi
 License: MIT
 Group: BrainStorm/Development
@@ -79,6 +79,12 @@ make %{_smp_mflags}
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Thu Dec 17 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.17-1.fmi
+- A number of timesteps with a day selection (day=1&timestep=720&timesteps=4) returned too few times or none: the end time now covers all the steps
+- The day selection picks the times of the data (timestep=data) by the local day instead of the UTC day
+- Zero timesteps (timesteps=0) gives no times in any mode
+- A period which ends before its start has no times: the next producer of a producer sequence repeated the last time of a period the previous producer had covered
+
 * Wed Dec 16 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.16-1.fmi
 - Fixed the end time of hour/time selections with timesteps: the steps are a day apart, not an hour, so observations were read only for the first N hours
 
