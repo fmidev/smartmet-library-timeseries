@@ -146,6 +146,23 @@ void fixed_times()
   if (!fails({{"hour", "12"}, {"timestep", "60"}}))
     TEST_FAILED("hour and timestep are mutually exclusive");
 
+  // With fixed times the steps are a day apart, the end time must cover them all
+  opt = parse({{"starttime", "200808051200"}, {"hour", "0"}, {"timesteps", "10"}});
+  if (opt.endTime != t(16, 12))
+    TEST_FAILED("hour=0 with 10 timesteps should end 11 days after the start, got " +
+                str(opt.endTime));
+
+  opt = parse({{"starttime", "200808051200"}, {"hour", "0,12"}, {"timesteps", "10"}});
+  if (opt.endTime != t(11, 12))
+    TEST_FAILED("hour=0,12 with 10 timesteps should end 6 days after the start, got " +
+                str(opt.endTime));
+
+  // One selected day per month: 3 + 1 days needed, each within 62 days from the previous one
+  opt = parse({{"starttime", "200808051200"}, {"hour", "0"}, {"day", "1"}, {"timesteps", "3"}});
+  if (opt.endTime != t(5, 12) + Fmi::Hours(24 * 4 * 62))
+    TEST_FAILED("hour=0 day=1 with 3 timesteps should end 248 days after the start, got " +
+                str(opt.endTime));
+
   opt = parse({{"day", "1,15"}});
   if (opt.days != std::set<unsigned int>{1, 15})
     TEST_FAILED("day=1,15 should select days 1 and 15");

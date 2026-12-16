@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: SmartMet Timeseries classes
 Name: %{SPECNAME}
-Version: 26.12.11
+Version: 26.12.16
 Release: 1%{?dist}.fmi
 License: MIT
 Group: BrainStorm/Development
@@ -79,6 +79,9 @@ make %{_smp_mflags}
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Wed Dec 16 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.16-1.fmi
+- Fixed the end time of hour/time selections with timesteps: the steps are a day apart, not an hour, so observations were read only for the first N hours
+
 * Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-1.fmi
 - Aggregation results which Stat could not compute (unreliable circular mean, trend of one value etc) are missing values instead of 32700
 - Stat: a single value outside the requested period is no data (max dereferenced an empty vector), count no longer casts NaN

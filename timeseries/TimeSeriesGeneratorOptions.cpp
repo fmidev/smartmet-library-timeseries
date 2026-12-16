@@ -194,6 +194,28 @@ void parse_startstep(TimeSeriesGeneratorOptions& options, const Spine::HTTP::Req
   }
 }
 
+// Upper limit in days for the time span needed to generate the requested number
+// of fixed time steps. Used only for establishing a safe end time, the time
+// generator itself stops once it has generated the requested number of steps.
+
+int fixed_times_span_in_days(const TimeSeriesGeneratorOptions& options)
+{
+  // Number of selected days needed. The extra day is for a possibly partial first day.
+  const auto steps_per_day = options.timeList.size();
+  std::uint64_t days = (*options.timeSteps + steps_per_day - 1) / steps_per_day + 1;
+
+  // Any period of 62 days contains each day of the month at least once
+  if (!options.days.empty())
+    days = ((days + options.days.size() - 1) / options.days.size()) * 62;
+
+  if (days > static_cast<std::uint64_t>(std::numeric_limits<int>::max() / 24))
+    throw Fmi::Exception(BCP, "Too long a period: too many timesteps requested")
+        .addParameter("timesteps", std::to_string(*options.timeSteps))
+        .disableStackTrace();
+
+  return static_cast<int>(days);
+}
+
 void parse_endtime(TimeSeriesGeneratorOptions& options, const Spine::HTTP::Request& theReq)
 {
   if (theReq.getParameter("endtime"))
@@ -213,6 +235,15 @@ void parse_endtime(TimeSeriesGeneratorOptions& options, const Spine::HTTP::Reque
         options.endTimeUTC = Fmi::TimeParser::looks_utc(stamp);
       }
     }
+  }
+  else if (!!options.timeSteps && options.mode == TimeSeriesGeneratorOptions::FixedTimes &&
+           !options.timeList.empty())
+  {
+    // With hour/time selections the steps are picked from consecutive days and not at
+    // the default one hour timestep. The end time must cover all the requested steps,
+    // since it limits for example how much observation data is read.
+    options.endTimeUTC = options.startTimeUTC;
+    options.endTime = options.startTime + Fmi::Hours(24 * fixed_times_span_in_days(options));
   }
   else if (!!options.timeSteps)
   {
