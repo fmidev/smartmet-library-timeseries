@@ -300,6 +300,18 @@ void generate_timesteps(std::set<Fmi::LocalDateTime>& theTimes,
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Check whether a local time passes the day-of-month filter.
+ */
+// ----------------------------------------------------------------------
+
+bool passes_day_filter(const Fmi::LocalDateTime& lt, const std::set<unsigned int>& days)
+{
+  // The day of the local time as in the other modes, date() would be the UTC date
+  return days.empty() || days.find(lt.local_time().date().day()) != days.end();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Generate data steps
  */
 // ----------------------------------------------------------------------
@@ -336,9 +348,8 @@ void generate_datatimes_climatology(std::set<Fmi::LocalDateTime>& theTimes,
           if (lt > theEndTime)
             break;
 
-          if (!theOptions.days.empty())
-            if (theOptions.days.find(lt.date().day()) == theOptions.days.end())
-              continue;
+          if (!passes_day_filter(lt, theOptions.days))
+            continue;
 
           if (period.contains(lt) || lt == theEndTime)
             theTimes.insert(lt);
@@ -354,17 +365,6 @@ void generate_datatimes_climatology(std::set<Fmi::LocalDateTime>& theTimes,
   {
     throw Fmi::Exception::Trace(BCP, "Operation failed!");
   }
-}
-
-// ----------------------------------------------------------------------
-/*!
- * \brief Check whether a local time passes the day-of-month filter.
- */
-// ----------------------------------------------------------------------
-
-bool passes_day_filter(const Fmi::LocalDateTime& lt, const std::set<unsigned int>& days)
-{
-  return days.empty() || days.find(lt.date().day()) != days.end();
 }
 
 // ----------------------------------------------------------------------
@@ -530,6 +530,11 @@ LocalTimeList generate(const TimeSeriesGeneratorOptions& theOptions,
 {
   try
   {
+    // No times were requested. The modes would otherwise disagree, since some of them check
+    // the count only after generating the first time.
+    if (theOptions.timeSteps && *theOptions.timeSteps == 0)
+      return {};
+
     const std::size_t limit = effective_limit(theMaxTimes);
 
     // Determine start and end times

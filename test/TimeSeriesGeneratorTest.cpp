@@ -384,6 +384,88 @@ void datatimes()
   TEST_PASSED();
 }
 
+// The day filter selects the days of the local time in all modes
+
+void datatimes_day()
+{
+  using namespace SmartMet::TimeSeries;
+
+  auto tlist = std::make_shared<TimeSeriesGeneratorOptions::TimeList::element_type>();
+
+  // 00:00, 14:00 and 00:30 in Finnish time on the 29th, 29th and 30th
+  tlist->push_back(Fmi::DateTime(Fmi::Date(2012, 10, 28), Fmi::Hours(22)));
+  tlist->push_back(Fmi::DateTime(Fmi::Date(2012, 10, 29), Fmi::Hours(12)));
+  tlist->push_back(Fmi::DateTime(Fmi::Date(2012, 10, 29), Fmi::Hours(22) + Fmi::Minutes(30)));
+
+  TimeSeriesGeneratorOptions opt;
+  opt.mode = TimeSeriesGeneratorOptions::Mode::DataTimes;
+  opt.startTime = Fmi::DateTime(Fmi::Date(2012, 10, 28), Fmi::Hours(0));
+  opt.endTime = Fmi::DateTime(Fmi::Date(2012, 11, 1), Fmi::Hours(0));
+  opt.setDataTimes(tlist, false);
+  opt.days.insert(29);
+
+  std::string result =
+      "2012-Oct-29 00:00:00 EET\n"
+      "2012-Oct-29 14:00:00 EET\n";
+
+  auto tz = timezones.time_zone_from_string("Europe/Helsinki");
+  std::string ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+  if (ret != result)
+    TEST_FAILED("Failed to select the data times of a local day:\n" + ret + " <>\n" + result);
+
+  // The same with a number of timesteps
+  opt.timeSteps = 2;
+  ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+  if (ret != result)
+    TEST_FAILED("Failed to select two data times of a local day:\n" + ret + " <>\n" + result);
+
+  // And for climatology data
+  opt.timeSteps.reset();
+  opt.setDataTimes(tlist, true);
+  ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+  if (ret != result)
+    TEST_FAILED("Failed to select the climatology times of a local day:\n" + ret + " <>\n" +
+                result);
+
+  TEST_PASSED();
+}
+
+// Requesting zero timesteps gives no times in any mode
+
+void zero_timesteps()
+{
+  using namespace SmartMet::TimeSeries;
+
+  auto tlist = std::make_shared<TimeSeriesGeneratorOptions::TimeList::element_type>();
+  tlist->push_back(Fmi::DateTime(Fmi::Date(2012, 11, 13), Fmi::Hours(0)));
+  tlist->push_back(Fmi::DateTime(Fmi::Date(2012, 11, 13), Fmi::Hours(12)));
+
+  auto tz = timezones.time_zone_from_string("UTC");
+
+  for (auto mode : {TimeSeriesGeneratorOptions::Mode::TimeSteps,
+                    TimeSeriesGeneratorOptions::Mode::FixedTimes,
+                    TimeSeriesGeneratorOptions::Mode::DataTimes,
+                    TimeSeriesGeneratorOptions::Mode::GraphTimes})
+  {
+    TimeSeriesGeneratorOptions opt;
+    opt.mode = mode;
+    // The start time is one of the times that would be generated
+    opt.startTime = Fmi::DateTime(Fmi::Date(2012, 11, 13), Fmi::Hours(0));
+    opt.endTime = opt.startTime;
+    opt.timeStep = 60;
+    opt.timeList.insert(0);
+    opt.setDataTimes(tlist, false);
+    opt.timeSteps = 0;
+
+    std::string ret = tostr(TimeSeriesGenerator::generate(opt, tz));
+    if (!ret.empty())
+      TEST_FAILED("Zero timesteps should give no times in mode " +
+                  Fmi::to_string(static_cast<int>(mode)) + ", got:\n" + ret);
+  }
+
+  TEST_PASSED();
+}
+
 void timesteps_day()
 {
   using namespace SmartMet::TimeSeries;
@@ -700,6 +782,8 @@ class tests : public tframe::tests
     TEST(epochtime);
     TEST(offset);
     TEST(datatimes);
+    TEST(datatimes_day);
+    TEST(zero_timesteps);
     TEST(datatimes_climatology);
   }
 };
